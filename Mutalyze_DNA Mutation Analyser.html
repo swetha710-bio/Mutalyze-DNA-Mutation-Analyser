@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DNA Mutation Analyser</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0e1a;
+  --surface: #111827;
+  --surface2: #1a2235;
+  --border: #1e2d47;
+  --border2: #253449;
+  --text: #e2e8f4;
+  --text2: #8fa3c0;
+  --text3: #4d6480;
+  --accent: #3b82f6;
+  --accent2: #1d4ed8;
+  --green: #10b981;
+  --amber: #f59e0b;
+  --rose: #f43f5e;
+  --purple: #8b5cf6;
+  --A: #3b82f6; --At: #dbeafe;
+  --T: #10b981; --Tt: #d1fae5;
+  --G: #f59e0b; --Gt: #fef3c7;
+  --C: #f43f5e; --Ct: #ffe4e6;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+  --r: 10px;
+}
+
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ─── BACKGROUND ─── */
+.bg-grid {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.bg-glow {
+  position: fixed; pointer-events: none; z-index: 0;
+  width: 600px; height: 600px; border-radius: 50%;
+  filter: blur(120px); opacity: 0.06;
+}
+.bg-glow-1 { top: -200px; left: -200px; background: var(--accent); }
+.bg-glow-2 { bottom: -200px; right: -200px; background: var(--purple); }
+
+/* ─── LAYOUT ─── */
+.wrap { position: relative; z-index: 1; max-width: 820px; margin: 0 auto; padding: 0 1.25rem 4rem; }
+
+/* ─── HERO ─── */
+.hero {
+  padding: 3rem 0 2rem;
+  position: relative;
+  text-align: center;
+}
+canvas#helix {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none; opacity: 0.4;
+}
+.hero-inner { position: relative; z-index: 1; }
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--accent); background: rgba(59,130,246,0.1);
+  border: 1px solid rgba(59,130,246,0.2);
+  padding: 5px 12px; border-radius: 99px; margin-bottom: 1rem;
+  animation: fadeUp 0.5s ease 0.1s both;
+}
+.pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulseDot 1.5s ease infinite; }
+@keyframes pulseDot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(1.6)} }
+.hero h1 {
+  font-family: var(--sans); font-size: clamp(22px, 4vw, 32px); font-weight: 600;
+  letter-spacing: -0.02em; line-height: 1.2;
+  background: linear-gradient(135deg, #e2e8f4 0%, #94a3b8 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 0.6rem;
+  animation: fadeUp 0.5s ease 0.2s both;
+}
+.hero p {
+  font-size: 14px; color: var(--text2); max-width: 480px; margin: 0 auto 1.5rem;
+  line-height: 1.65;
+  animation: fadeUp 0.5s ease 0.3s both;
+}
+.bases-row {
+  display: flex; justify-content: center; gap: 6px; flex-wrap: wrap;
+  animation: fadeUp 0.5s ease 0.4s both;
+}
+.base-chip {
+  font-family: var(--mono); font-size: 11px; font-weight: 600;
+  padding: 5px 14px; border-radius: 99px; letter-spacing: 0.04em;
+}
+.base-A { background: rgba(59,130,246,0.15); color: var(--A); border: 1px solid rgba(59,130,246,0.25); }
+.base-T { background: rgba(16,185,129,0.15); color: var(--T); border: 1px solid rgba(16,185,129,0.25); }
+.base-G { background: rgba(245,158,11,0.15); color: var(--G); border: 1px solid rgba(245,158,11,0.25); }
+.base-C { background: rgba(244,63,94,0.15); color: var(--C); border: 1px solid rgba(244,63,94,0.25); }
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+/* ─── CARD ─── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  animation: fadeUp 0.5s ease 0.35s both;
+  box-shadow: 0 4px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+
+/* ─── TABS ─── */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: rgba(0,0,0,0.2);
+}
+.tab {
+  flex: 1; padding: 0.875rem 0.5rem;
+  font-family: var(--sans); font-size: 12.5px; font-weight: 500;
+  color: var(--text3); background: transparent; border: none;
+  cursor: pointer; transition: all 0.2s; position: relative;
+}
+.tab.active { color: var(--text); background: rgba(59,130,246,0.06); }
+.tab.active::after {
+  content: ''; position: absolute; bottom: 0; left: 0; right: 0;
+  height: 2px; background: var(--accent); border-radius: 2px 2px 0 0;
+}
+.tab:hover:not(.active) { color: var(--text2); background: rgba(255,255,255,0.03); }
+.tab .badge-count {
+  display: inline-block; font-size: 10px; padding: 1px 5px;
+  background: rgba(59,130,246,0.2); color: var(--accent);
+  border-radius: 99px; margin-left: 4px; font-weight: 600;
+}
+
+/* ─── PANELS ─── */
+.panel { display: none; padding: 1.5rem; }
+.panel.active { display: block; animation: fadeUp 0.25s ease both; }
+
+/* ─── FORM ELEMENTS ─── */
+.lbl {
+  display: block; font-size: 11px; font-weight: 500; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text3); margin-bottom: 6px;
+}
+.toggle-row { display: flex; gap: 6px; margin-bottom: 1.25rem; }
+.toggle-btn {
+  flex: 1; padding: 9px; font-size: 12.5px; font-weight: 500;
+  border: 1px solid var(--border2); border-radius: var(--r);
+  background: transparent; color: var(--text2);
+  cursor: pointer; transition: all 0.15s; font-family: var(--sans);
+}
+.toggle-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 0 16px rgba(59,130,246,0.3); }
+.toggle-btn:not(.active):hover { background: var(--surface2); color: var(--text); }
+
+.seq-input {
+  width: 100%; font-family: var(--mono); font-size: 13px; font-weight: 500;
+  padding: 11px 14px; border-radius: var(--r);
+  border: 1px solid var(--border2); background: var(--surface2);
+  color: var(--text); resize: vertical; letter-spacing: 2px;
+  transition: border-color 0.2s, box-shadow 0.2s; line-height: 1.6;
+}
+.seq-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59,130,246,0.12); }
+.seq-input::placeholder { color: var(--text3); letter-spacing: 1px; }
+
+.samples-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.sample-btn {
+  font-family: var(--mono); font-size: 11px; font-weight: 500;
+  padding: 5px 10px; border: 1px solid var(--border2); border-radius: 6px;
+  background: transparent; color: var(--text2); cursor: pointer;
+  transition: all 0.15s; letter-spacing: 1px;
+}
+.sample-btn:hover { background: rgba(59,130,246,0.12); color: var(--accent); border-color: rgba(59,130,246,0.3); transform: translateY(-1px); }
+
+/* ─── UPLOAD ─── */
+.drop-zone {
+  border: 1.5px dashed var(--border2); border-radius: var(--r);
+  padding: 2.5rem 1.5rem; text-align: center; cursor: pointer;
+  transition: all 0.2s; background: var(--surface2);
+}
+.drop-zone:hover, .drop-zone.drag {
+  border-color: var(--accent); background: rgba(59,130,246,0.06);
+  box-shadow: inset 0 0 20px rgba(59,130,246,0.05);
+}
+.drop-icon {
+  width: 42px; height: 42px; border-radius: 10px;
+  background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.2);
+  display: flex; align-items: center; justify-content: center; margin: 0 auto 12px;
+}
+.drop-zone p { font-size: 13px; color: var(--text2); margin-bottom: 4px; }
+.drop-zone small { font-size: 11px; color: var(--text3); }
+.file-loaded {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 14px; border-radius: var(--r);
+  background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.2);
+}
+.file-loaded span { font-size: 13px; color: var(--green); font-weight: 500; flex: 1; font-family: var(--mono); }
+.file-loaded button { font-size: 11px; color: var(--text3); background: transparent; border: none; cursor: pointer; padding: 3px 7px; border-radius: 5px; transition: all 0.15s; }
+.file-loaded button:hover { background: rgba(244,63,94,0.1); color: var(--rose); }
+
+/* ─── SLIDERS ─── */
+.controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-top: 1.25rem; }
+.slider-wrap { display: flex; align-items: center; gap: 10px; }
+.slider-wrap input[type=range] {
+  flex: 1; -webkit-appearance: none; height: 4px;
+  background: var(--border2); border-radius: 99px; outline: none;
+}
+.slider-wrap input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--accent); cursor: pointer;
+  box-shadow: 0 0 6px rgba(59,130,246,0.4);
+  transition: transform 0.15s;
+}
+.slider-wrap input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+.slider-val { font-size: 13px; font-weight: 600; min-width: 42px; text-align: right; color: var(--text); font-family: var(--mono); }
+
+/* ─── RUN BUTTON ─── */
+.run-btn {
+  width: 100%; margin-top: 1.5rem; padding: 13px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff; border: none; border-radius: var(--r);
+  font-size: 14px; font-weight: 600; font-family: var(--sans);
+  cursor: pointer; transition: all 0.2s; letter-spacing: 0.02em;
+  box-shadow: 0 4px 16px rgba(59,130,246,0.3);
+}
+.run-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(59,130,246,0.4); }
+.run-btn:active { transform: scale(0.99); }
+
+/* ─── RESULTS ─── */
+.empty-state {
+  text-align: center; padding: 3.5rem 1rem; color: var(--text3);
+}
+.empty-dna {
+  font-family: var(--mono); font-size: 26px; letter-spacing: 8px;
+  margin-bottom: 1rem; opacity: 0.4;
+  animation: shimmer 2s ease infinite;
+}
+@keyframes shimmer { 0%,100%{opacity:0.3} 50%{opacity:0.7} }
+
+.seq-display-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1.25rem; }
+.seq-label { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); margin-bottom: 5px; font-weight: 500; }
+.seq-display {
+  font-family: var(--mono); font-size: 11px; letter-spacing: 1.5px;
+  line-height: 2; word-break: break-all; padding: 10px 12px;
+  border-radius: 8px; background: var(--surface2);
+  border: 1px solid var(--border); max-height: 70px; overflow-y: auto;
+}
+/* scrollbar */
+.seq-display::-webkit-scrollbar, .mut-log::-webkit-scrollbar { width: 4px; }
+.seq-display::-webkit-scrollbar-track, .mut-log::-webkit-scrollbar-track { background: transparent; }
+.seq-display::-webkit-scrollbar-thumb, .mut-log::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+.metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 1rem; }
+.metric-box {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 10px 12px; text-align: center;
+  animation: fadeUp 0.3s ease both;
+}
+.metric-val { font-size: 18px; font-weight: 600; color: var(--text); font-family: var(--mono); }
+.metric-lbl { font-size: 10px; color: var(--text3); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+.progress-wrap { margin: 0.75rem 0 1.25rem; }
+.progress-header { display: flex; justify-content: space-between; font-size: 11px; color: var(--text2); margin-bottom: 5px; }
+.progress-track { background: var(--surface2); border-radius: 99px; height: 6px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--purple)); width: 0; transition: width 0.9s cubic-bezier(0.4,0,0.2,1); }
+
+.section-title { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); margin: 1.25rem 0 0.5rem; }
+
+.mut-log {
+  font-family: var(--mono); font-size: 11px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 14px; max-height: 150px; overflow-y: auto; line-height: 2;
+}
+.mut-row { animation: slideIn 0.2s ease both; }
+@keyframes slideIn { from{opacity:0;transform:translateX(-6px)} to{opacity:1;transform:translateX(0)} }
+
+.stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
+
+.chart-legend { display: flex; gap: 14px; font-size: 11px; color: var(--text2); margin-bottom: 8px; }
+.leg { display: flex; align-items: center; gap: 5px; }
+.leg-line { width: 18px; height: 2px; background: var(--accent); border-radius: 1px; }
+.leg-dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; }
+.chart-wrap { position: relative; width: 100%; height: 220px; }
+
+/* ─── DOWNLOAD BUTTONS ─── */
+.dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 1.25rem; }
+.dl-btn {
+  padding: 10px; font-size: 12.5px; font-weight: 500; font-family: var(--sans);
+  border: 1px solid var(--border2); border-radius: var(--r);
+  background: var(--surface2); color: var(--text);
+  cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.dl-btn:hover { background: rgba(59,130,246,0.1); border-color: rgba(59,130,246,0.3); color: var(--accent); }
+.dl-btn svg { flex-shrink: 0; }
+
+/* ─── HISTORY ─── */
+.hist-actions { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
+.clr-btn {
+  font-size: 12px; color: var(--text3); background: transparent;
+  border: 1px solid var(--border2); border-radius: 6px; padding: 5px 10px; cursor: pointer; transition: all 0.15s; font-family: var(--sans);
+}
+.clr-btn:hover { color: var(--rose); border-color: rgba(244,63,94,0.3); }
+.hist-empty { text-align: center; padding: 3rem 1rem; color: var(--text3); font-size: 13px; }
+.hist-card {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 0.875rem 1rem; margin-bottom: 8px;
+  cursor: pointer; transition: all 0.15s; animation: fadeUp 0.3s ease both;
+}
+.hist-card:hover { border-color: var(--border2); background: rgba(59,130,246,0.04); }
+.hist-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.hist-seq { font-family: var(--mono); font-size: 11px; color: var(--text2); letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+.hist-time { font-size: 10px; color: var(--text3); }
+.hist-stats { display: flex; gap: 10px; font-size: 11px; color: var(--text2); flex-wrap: wrap; }
+.hist-del { font-size: 12px; color: var(--text3); background: transparent; border: none; cursor: pointer; padding: 3px 7px; border-radius: 5px; transition: all 0.15s; }
+.hist-del:hover { background: rgba(244,63,94,0.1); color: var(--rose); }
+.saved-badge {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 10px; padding: 2px 7px; background: rgba(16,185,129,0.1);
+  color: var(--green); border-radius: 99px; margin-left: 7px; font-weight: 600;
+}
+
+/* ─── GUIDE ─── */
+.guide-text { font-size: 13px; color: var(--text2); line-height: 1.65; margin-bottom: 1.25rem; }
+.option-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1.5rem; }
+.option-box { border-radius: var(--r); padding: 1rem; }
+.option-box.blue { background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.18); }
+.option-box.green { background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.18); }
+.option-box h4 { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+.option-box.blue h4 { color: var(--accent); }
+.option-box.green h4 { color: var(--green); }
+.option-box p { font-size: 12px; line-height: 1.6; color: var(--text2); }
+.steps-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 1.5rem; position: relative; }
+.steps-row::before { content: ''; position: absolute; top: 15px; left: 10%; right: 10%; height: 1px; background: var(--border); }
+.step { text-align: center; position: relative; z-index: 1; }
+.step-num {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff; font-size: 12px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center; margin: 0 auto 8px;
+  box-shadow: 0 0 12px rgba(59,130,246,0.3);
+}
+.step p { font-size: 10px; color: var(--text2); line-height: 1.4; }
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.info-box { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r); padding: 0.875rem; }
+.info-box h5 { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
+.info-box p { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+/* ─── BASE TAGS ─── */
+.btag {
+  display: inline-block; padding: 1px 6px; border-radius: 99px;
+  font-size: 10px; font-weight: 600; font-family: var(--mono);
+}
+.btag-A { background: rgba(59,130,246,0.2); color: var(--A); }
+.btag-T { background: rgba(16,185,129,0.2); color: var(--T); }
+.btag-G { background: rgba(245,158,11,0.2); color: var(--G); }
+.btag-C { background: rgba(244,63,94,0.2); color: var(--C); }
+
+/* ─── RESPONSIVE ─── */
+@media (max-width: 560px) {
+  .controls-grid, .seq-display-grid, .metrics-grid,
+  .option-grid, .info-grid, .stats-row, .dl-grid { grid-template-columns: 1fr 1fr; }
+  .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+  .steps-row { grid-template-columns: repeat(3, 1fr); }
+  .steps-row::before { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="bg-glow bg-glow-1"></div>
+<div class="bg-glow bg-glow-2"></div>
+
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="hero">
+    <canvas id="helix"></canvas>
+    <div class="hero-inner">
+      <div class="hero-badge"><div class="pulse"></div> Bioinformatics Simulation</div>
+      <h1>DNA Mutation Analyser</h1>
+      <p>Simulate nucleotide mutations, classify transitions & transversions, and compare against the binomial model. Enter a sequence or upload a file.</p>
+      <div class="bases-row">
+        <span class="base-chip base-A">A adenine</span>
+        <span class="base-chip base-T">T thymine</span>
+        <span class="base-chip base-G">G guanine</span>
+        <span class="base-chip base-C">C cytosine</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CARD -->
+  <div class="card">
+
+    <!-- TABS -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('analyse', this)">Analyse</button>
+      <button class="tab" onclick="switchTab('results', this)">Results</button>
+      <button class="tab" onclick="switchTab('history', this)" id="histTab">Saved <span class="badge-count" id="histCount" style="display:none"></span></button>
+      <button class="tab" onclick="switchTab('guide', this)">Guide</button>
+    </div>
+
+    <!-- ANALYSE PANEL -->
+    <div id="pnl-analyse" class="panel active">
+      <div class="lbl">Input method</div>
+      <div class="toggle-row">
+        <button class="toggle-btn active" id="modeManual" onclick="setMode('manual', this)">✏️ Type manually</button>
+        <button class="toggle-btn" id="modeFile" onclick="setMode('file', this)">📁 Upload .txt file</button>
+      </div>
+
+      <div id="manualSection">
+        <div class="lbl">DNA sequence (A, T, G, C only)</div>
+        <textarea class="seq-input" id="seqIn" rows="3" placeholder="e.g. ATGCATGCATGC..."></textarea>
+        <div style="margin-top:10px">
+          <div style="font-size:10px;color:var(--text3);margin-bottom:6px;letter-spacing:0.05em;text-transform:uppercase;font-weight:500">Quick samples</div>
+          <div class="samples-row">
+            <button class="sample-btn" onclick="loadSample('ATGCATGC')">ATGCATGC</button>
+            <button class="sample-btn" onclick="loadSample('AGTCAGTCAGTC')">AGTCAGTCAGTC</button>
+            <button class="sample-btn" onclick="loadSample('TTAACCGGTTAACCGG')">TTAACCGGTTAACCGG</button>
+            <button class="sample-btn" onclick="loadSample('ATGAAAGGGCCCTTTATGAAAGGGCCCTTT')">30-mer</button>
+            <button class="sample-btn" onclick="loadSample('ATGATGATGATGATGATG')">ATG-repeat</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="fileSection" style="display:none">
+        <div class="lbl">Upload DNA file (.txt)</div>
+        <div class="drop-zone" id="dropZone"
+          onclick="document.getElementById('fileIn').click()"
+          ondragover="event.preventDefault(); this.classList.add('drag')"
+          ondragleave="this.classList.remove('drag')"
+          ondrop="handleDrop(event)">
+          <div class="drop-icon">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path d="M10 3v10M6 7l4-4 4 4M3 16h14" stroke="#3b82f6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <p>Click to browse or drag & drop</p>
+          <small>Plain .txt — A T G C characters only</small>
+        </div>
+        <input type="file" id="fileIn" accept=".txt" style="display:none" onchange="handleFile(this)">
+        <div id="fileLoaded" style="display:none" class="file-loaded">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" fill="#10b981"/><path d="M5 8l2.5 2.5L11 5.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="fileName">file.txt</span>
+          <button onclick="clearFile()">✕ Remove</button>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <div>
+          <div class="lbl" style="margin-top:1.1rem">Mutation probability</div>
+          <div class="slider-wrap">
+            <input type="range" id="prob" min="0" max="1" step="0.01" value="0.1"
+              oninput="document.getElementById('pv').textContent = parseFloat(this.value).toFixed(2)">
+            <span class="slider-val" id="pv">0.10</span>
+          </div>
+        </div>
+        <div>
+          <div class="lbl" style="margin-top:1.1rem">Simulations</div>
+          <div class="slider-wrap">
+            <input type="range" id="sims" min="50" max="5000" step="50" value="500"
+              oninput="document.getElementById('sv2').textContent = parseInt(this.value).toLocaleString()">
+            <span class="slider-val" id="sv2">500</span>
+          </div>
+        </div>
+      </div>
+
+      <button class="run-btn" onclick="runAnalysis()">▶ Run Analysis</button>
+    </div>
+
+    <!-- RESULTS PANEL -->
+    <div id="pnl-results" class="panel">
+      <div id="resContent">
+        <div class="empty-state">
+          <div class="empty-dna">ATGC</div>
+          <div style="font-size:13px;color:var(--text2)">Run an analysis to see results</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTORY PANEL -->
+    <div id="pnl-history" class="panel">
+      <div class="hist-actions">
+        <button class="clr-btn" onclick="clearAllHistory()">Clear all</button>
+      </div>
+      <div id="histList">
+        <div class="hist-empty">No saved results yet. Run an analysis — results save automatically.</div>
+      </div>
+    </div>
+
+    <!-- GUIDE PANEL -->
+    <div id="pnl-guide" class="panel">
+      <p class="guide-text">Two ways to enter your DNA sequence. Adjust the parameters, then run.</p>
+      <div class="option-grid">
+        <div class="option-box blue">
+          <h4>Option A — type manually</h4>
+          <p>Click "Type manually", paste or type your sequence, or pick a quick sample.</p>
+        </div>
+        <div class="option-box green">
+          <h4>Option B — upload file</h4>
+          <p>Click "Upload .txt file", drag & drop or browse a plain-text file with only A, T, G, C.</p>
+        </div>
+      </div>
+      <div class="steps-row">
+        <div class="step"><div class="step-num">1</div><p>Set probability</p></div>
+        <div class="step"><div class="step-num">2</div><p>Set simulations</p></div>
+        <div class="step"><div class="step-num">3</div><p>Click Run</p></div>
+        <div class="step"><div class="step-num">4</div><p>View results</p></div>
+        <div class="step"><div class="step-num">5</div><p>Download report</p></div>
+      </div>
+      <div class="info-grid">
+        <div class="info-box">
+          <h5>Where are results saved?</h5>
+          <p>Every run is auto-saved to the Saved tab in your browser. You can also download a CSV or HTML report.</p>
+        </div>
+        <div class="info-box">
+          <h5>What file format for upload?</h5>
+          <p>Plain .txt. One sequence only. Only A, T, G, C — no spaces, numbers, or other characters.</p>
+        </div>
+        <div class="info-box">
+          <h5>Ts / Tv ratio</h5>
+          <p>Transitions (Ts): A↔G or C↔T. Transversions (Tv): purine↔pyrimidine. Natural genome ratio ≈ 2:1.</p>
+        </div>
+        <div class="info-box">
+          <h5>HTML Report</h5>
+          <p>Download a self-contained HTML report that opens in any browser on any computer — no internet needed.</p>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /card -->
+</div><!-- /wrap -->
+
+<!-- Chart.js from CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<script>
+// ─── STATE ───
+const BASES = ['A','T','G','C'];
+const STORE_KEY = 'dna_hist_v4';
+let chartInst = null;
+let loadedSeq = '';
+let inputMode = 'manual';
+let lastResult = null; // for report generation
+
+// ─── HELIX ANIMATION ───
+(function() {
+  const c = document.getElementById('helix');
+  const cx = c.getContext('2d');
+  let t = 0;
+  function frame() {
+    c.width = c.offsetWidth; c.height = c.offsetHeight;
+    const w = c.width, h = c.height;
+    cx.clearRect(0,0,w,h);
+    for (let s = 0; s < 2; s++) {
+      cx.beginPath();
+      cx.strokeStyle = s === 0 ? 'rgba(59,130,246,0.25)' : 'rgba(139,92,246,0.25)';
+      cx.lineWidth = 1.5;
+      for (let x = 0; x <= w; x += 2) {
+        const y = h/2 + 14 * Math.sin(x * 0.042 + t + s * Math.PI);
+        x === 0 ? cx.moveTo(x, y) : cx.lineTo(x, y);
+      }
+      cx.stroke();
+    }
+    const nr = Math.ceil(w/36);
+    for (let j = 0; j <= nr; j++) {
+      const x = (j * 36 + (t * 14) % 36) % w;
+      const y1 = h/2 + 14 * Math.sin(x * 0.042 + t);
+      const y2 = h/2 + 14 * Math.sin(x * 0.042 + t + Math.PI);
+      cx.beginPath(); cx.strokeStyle = 'rgba(148,163,184,0.07)'; cx.lineWidth = 1;
+      cx.moveTo(x, y1); cx.lineTo(x, y2); cx.stroke();
+    }
+    t += 0.016;
+    requestAnimationFrame(frame);
+  }
+  frame();
+  window.addEventListener('resize', ()=>{ c.width = c.offsetWidth; c.height = c.offsetHeight; });
+})();
+
+// ─── TABS ───
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('pnl-' + name).classList.add('active');
+  if (name === 'history') renderHistory();
+}
+
+// ─── MODE ───
+function setMode(m, el) {
+  inputMode = m;
+  document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('manualSection').style.display = m === 'manual' ? 'block' : 'none';
+  document.getElementById('fileSection').style.display = m === 'file' ? 'block' : 'none';
+  loadedSeq = '';
+}
+
+function loadSample(s) { document.getElementById('seqIn').value = s; }
+
+// ─── FILE HANDLING ───
+function handleFile(inp) {
+  const file = inp.files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = e => {
+    const seq = e.target.result.replace(/[\s\n\r]/g,'').toUpperCase();
+    if (!seq.split('').every(b => BASES.includes(b))) {
+      alert('File contains invalid characters. Only A, T, G, C allowed.'); return;
+    }
+    loadedSeq = seq;
+    document.getElementById('fileLoaded').style.display = 'flex';
+    document.getElementById('fileName').textContent = file.name + ' (' + seq.length + ' bases)';
+    document.getElementById('dropZone').style.display = 'none';
+  };
+  r.readAsText(file);
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file && file.name.endsWith('.txt')) {
+    const dt = new DataTransfer(); dt.items.add(file);
+    const inp = document.getElementById('fileIn');
+    inp.files = dt.files; handleFile(inp);
+  }
+}
+
+function clearFile() {
+  loadedSeq = '';
+  document.getElementById('fileLoaded').style.display = 'none';
+  document.getElementById('dropZone').style.display = 'block';
+  document.getElementById('fileIn').value = '';
+}
+
+// ─── MATH ───
+function comb(n, k) {
+  if (k < 0 || k > n) return 0;
+  if (k === 0 || k === n) return 1;
+  let r = 1;
+  for (let i = 0; i < Math.min(k, n-k); i++) r = r * (n - i) / (i + 1);
+  return r;
+}
+function mutType(a, b) { return ['AG','GA','CT','TC'].includes(a+b) ? 'Ts' : 'Tv'; }
+function baseTag(b) {
+  return `<span class="btag btag-${b}">${b}</span>`;
+}
+
+// ─── HISTORY ───
+function getHistory() { try { return JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); } catch { return []; } }
+function saveHistory(h) { try { localStorage.setItem(STORE_KEY, JSON.stringify(h)); } catch {} }
+function addToHistory(entry) {
+  const h = getHistory(); h.unshift(entry);
+  if (h.length > 50) h.pop();
+  saveHistory(h); updateHistBadge();
+}
+function updateHistBadge() {
+  const h = getHistory();
+  const el = document.getElementById('histCount');
+  if (!el) return;
+  if (h.length > 0) { el.textContent = h.length; el.style.display = 'inline'; }
+  else el.style.display = 'none';
+}
+function renderHistory() {
+  const h = getHistory();
+  const el = document.getElementById('histList');
+  if (h.length === 0) { el.innerHTML = '<div class="hist-empty">No saved results yet.</div>'; return; }
+  el.innerHTML = h.map((e,i) => `
+    <div class="hist-card" style="animation-delay:${i*0.04}s" onclick="loadHist(${i})">
+      <div class="hist-top">
+        <div>
+          <span class="hist-seq">${e.orig}</span>
+          <span class="saved-badge">✓ saved</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="hist-time">${e.time}</span>
+          <button class="hist-del" onclick="event.stopPropagation();delHist(${i})">✕</button>
+        </div>
+      </div>
+      <div class="hist-stats">
+        <span>Length: <strong>${e.n}</strong></span>
+        <span>Mutations: <strong>${e.mc}</strong></span>
+        <span>Rate: <strong>${e.pct}%</strong></span>
+        <span>p = <strong>${e.p}</strong></span>
+        <span>Ts/Tv: <strong>${e.ts}/${e.tv}</strong></span>
+      </div>
+    </div>`).join('');
+}
+function delHist(i) { const h = getHistory(); h.splice(i,1); saveHistory(h); renderHistory(); updateHistBadge(); }
+function clearAllHistory() { if (confirm('Delete all saved results?')) { saveHistory([]); renderHistory(); updateHistBadge(); } }
+function loadHist(i) {
+  const e = getHistory()[i];
+  lastResult = e;
+  showResults(e.orig, e.mut, e.muts, e.p, e.n, e.mc, e.pct, e.ts, e.tv, e.avg, e.exp, e.ns, null);
+  switchTab('results', document.querySelectorAll('.tab')[1]);
+}
+
+// ─── RUN ───
+function runAnalysis() {
+  let raw = '';
+  if (inputMode === 'manual') {
+    raw = document.getElementById('seqIn').value.toUpperCase().replace(/\s/g,'');
+  } else {
+    raw = loadedSeq;
+    if (!raw) { alert('Please upload a .txt file first.'); return; }
+  }
+  if (!raw) { alert('Please enter a DNA sequence.'); return; }
+  if (!raw.split('').every(b => BASES.includes(b))) { alert('Only A, T, G, C allowed.'); return; }
+
+  const n = raw.length;
+  const p = parseFloat(document.getElementById('prob').value);
+  const ns = parseInt(document.getElementById('sims').value);
+
+  let mutSeq = '', muts = [], ts = 0, tv = 0;
+  for (let i = 0; i < n; i++) {
+    const b = raw[i];
+    if (Math.random() < p) {
+      const nb = BASES.filter(x => x !== b)[Math.floor(Math.random() * 3)];
+      mutSeq += nb;
+      const mt = mutType(b, nb); muts.push({pos: i+1, orig: b, nb, mt});
+      if (mt === 'Ts') ts++; else tv++;
+    } else mutSeq += b;
+  }
+
+  const mc = muts.length;
+  const pct = (mc / n * 100).toFixed(1);
+  const simCounts = Array.from({length: ns}, () => raw.split('').filter(() => Math.random() < p).length);
+  const avg = (simCounts.reduce((a,b) => a+b, 0) / ns).toFixed(2);
+  const exp = (n * p).toFixed(2);
+  const now = new Date();
+  const timeStr = now.toLocaleDateString() + ' ' + now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+  const entry = {orig:raw, mut:mutSeq, muts, p, n, mc, pct:parseFloat(pct), ts, tv, avg, exp, ns, time:timeStr, simCounts};
+  addToHistory(entry);
+  lastResult = entry;
+
+  showResults(raw, mutSeq, muts, p, n, mc, pct, ts, tv, avg, exp, ns, simCounts);
+  switchTab('results', document.querySelectorAll('.tab')[1]);
+}
+
+// ─── DISPLAY RESULTS ───
+function showResults(raw, mutSeq, muts, p, n, mc, pct, ts, tv, avg, exp, ns, simCountsIn) {
+  const simCounts = simCountsIn || Array.from({length: ns}, () => raw.split('').filter(() => Math.random() < p).length);
+  const xv = Array.from({length: n+1}, (_,i) => i);
+  const sp = xv.map(k => simCounts.filter(c => c === k).length / ns);
+  const tp = xv.map(k => comb(n,k) * Math.pow(p,k) * Math.pow(1-p,n-k));
+
+  const origHTML = raw.split('').map(baseTag).join('');
+  const mutHTML = mutSeq.split('').map(baseTag).join('');
+
+  const logHTML = muts.length > 0
+    ? muts.map((m,i) => `<div class="mut-row" style="animation-delay:${Math.min(i*0.025,0.5)}s"><span style="color:var(--text3);min-width:52px;display:inline-block">pos ${String(m.pos).padStart(3,' ')}</span> ${baseTag(m.orig)} <span style="color:var(--text3)">→</span> ${baseTag(m.nb)} <span style="font-size:10px;color:${m.mt==='Ts'?'var(--accent)':'var(--rose)'};margin-left:6px">${m.mt==='Ts'?'transition':'transversion'}</span></div>`).join('')
+    : '<div style="color:var(--text3);text-align:center;padding:0.75rem">No mutations in this run</div>';
+
+  document.getElementById('resContent').innerHTML = `
+    <div class="seq-display-grid">
+      <div><div class="seq-label">Original</div><div class="seq-display">${origHTML}</div></div>
+      <div><div class="seq-label">Mutated</div><div class="seq-display">${mutHTML}</div></div>
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-box" style="animation-delay:0.05s"><div class="metric-val">${n}</div><div class="metric-lbl">Length</div></div>
+      <div class="metric-box" style="animation-delay:0.1s"><div class="metric-val">${mc}</div><div class="metric-lbl">Mutations</div></div>
+      <div class="metric-box" style="animation-delay:0.15s"><div class="metric-val">${pct}%</div><div class="metric-lbl">Rate</div></div>
+      <div class="metric-box" style="animation-delay:0.2s"><div class="metric-val">${ts} / ${tv}</div><div class="metric-lbl">Ts / Tv</div></div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-header"><span>Mutation coverage</span><span>${pct}%</span></div>
+      <div class="progress-track"><div class="progress-fill" id="pf"></div></div>
+    </div>
+    <div class="section-title">Mutation log</div>
+    <div class="mut-log">${logHTML}</div>
+    <div class="section-title">Simulation distribution — ${Number(ns).toLocaleString()} runs</div>
+    <div class="stats-row" style="margin-bottom:1rem">
+      <div class="metric-box"><div class="metric-val">${avg}</div><div class="metric-lbl">Avg (sim)</div></div>
+      <div class="metric-box"><div class="metric-val">${exp}</div><div class="metric-lbl">Expected (theory)</div></div>
+    </div>
+    <div class="chart-legend">
+      <div class="leg"><div class="leg-line"></div><span>Theoretical binomial</span></div>
+      <div class="leg"><div class="leg-dot"></div><span>Simulation</span></div>
+    </div>
+    <div class="chart-wrap"><canvas id="dc"></canvas></div>
+    <div class="dl-grid">
+      <button class="dl-btn" onclick="downloadCSV()">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v8M4 6l3 3 3-3M2 11h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download CSV
+      </button>
+      <button class="dl-btn" onclick="downloadHTMLReport()">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="2" y="1" width="10" height="12" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M4 5h6M4 7.5h6M4 10h4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        Download HTML Report
+      </button>
+    </div>
+  `;
+
+  setTimeout(() => { const f = document.getElementById('pf'); if(f) f.style.width = pct + '%'; }, 100);
+  setTimeout(() => {
+    const ctx = document.getElementById('dc');
+    if (!ctx) return;
+    if (chartInst) chartInst.destroy();
+    const maxX = Math.min(n, Math.max(...simCounts.filter(c=>c>0), Math.ceil(n*p*3), 6));
+    chartInst = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: xv.slice(0, maxX+2),
+        datasets: [
+          { label: 'Theory', data: tp.slice(0, maxX+2), borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.06)', fill: true, tension: 0.4, borderWidth: 2, pointRadius: 0 },
+          { label: 'Sim', data: sp.slice(0, maxX+2), borderColor: 'transparent', backgroundColor: '#10b981', pointBackgroundColor: '#10b981', pointRadius: 4, showLine: false }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        animation: { duration: 700, easing: 'easeOutQuart' },
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { title: { display: true, text: 'Number of mutations', color: '#4d6480', font: {size:11} }, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#4d6480', font:{size:11}, autoSkip: true, maxTicksLimit: 10 } },
+          y: { title: { display: true, text: 'Probability', color: '#4d6480', font:{size:11} }, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#4d6480', font:{size:11}, callback: v => v.toFixed(3) } }
+        }
+      }
+    });
+  }, 120);
+}
+
+// ─── DOWNLOAD CSV ───
+function downloadCSV() {
+  if (!lastResult) return;
+  const {orig, mut, muts, p, n, mc, pct, ts, tv, avg, exp} = lastResult;
+  let c = 'DNA Mutation Analysis Report\n\n';
+  c += `Original,${orig}\nMutated,${mut}\nLength,${n}\nProbability,${p}\n`;
+  c += `Mutations,${mc}\nRate,${pct}%\nTransitions,${ts}\nTransversions,${tv}\nAvg (sim),${avg}\nExpected,${exp}\n\n`;
+  c += 'Position,Original,Mutated,Type\n';
+  muts.forEach(m => c += `${m.pos},${m.orig},${m.nb},${m.mt==='Ts'?'Transition':'Transversion'}\n`);
+  triggerDownload(new Blob([c], {type:'text/csv'}), 'dna_results.csv');
+}
+
+// ─── DOWNLOAD HTML REPORT ─── (works on ANY browser, any laptop, no file paths)
+function downloadHTMLReport() {
+  if (!lastResult) return;
+  const {orig, mut, muts, p, n, mc, pct, ts, tv, avg, exp, ns, time} = lastResult;
+
+  // Build mutation table rows
+  const mutRows = muts.map(m =>
+    `<tr><td>${m.pos}</td><td style="color:${colorFor(m.orig)}">${m.orig}</td><td style="color:${colorFor(m.nb)}">${m.nb}</td><td style="color:${m.mt==='Ts'?'#60a5fa':'#fb7185'}">${m.mt==='Ts'?'Transition':'Transversion'}</td></tr>`
+  ).join('');
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DNA Mutation Report — ${time}</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,sans-serif;background:#0a0e1a;color:#e2e8f4;padding:2rem;min-height:100vh}
+  h1{font-size:22px;font-weight:600;margin-bottom:0.3rem;background:linear-gradient(135deg,#e2e8f4,#94a3b8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{font-size:12px;color:#4d6480;margin-bottom:2rem}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:1.5rem 0}
+  .box{background:#111827;border:1px solid #1e2d47;border-radius:10px;padding:12px 14px;text-align:center}
+  .bval{font-size:20px;font-weight:700;font-family:monospace;color:#e2e8f4}
+  .blbl{font-size:10px;color:#4d6480;text-transform:uppercase;letter-spacing:0.07em;margin-top:3px}
+  .section{margin:1.5rem 0}
+  .section h3{font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#4d6480;margin-bottom:0.75rem;font-weight:500}
+  .seq{font-family:monospace;font-size:11px;letter-spacing:2px;line-height:2;word-break:break-all;padding:10px 12px;background:#111827;border:1px solid #1e2d47;border-radius:8px}
+  .seq-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:1rem 0}
+  .seq-label{font-size:10px;text-transform:uppercase;letter-spacing:0.07em;color:#4d6480;margin-bottom:4px;font-weight:500}
+  table{width:100%;border-collapse:collapse;font-size:12px;font-family:monospace}
+  th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:0.07em;color:#4d6480;padding:6px 10px;border-bottom:1px solid #1e2d47;font-weight:500}
+  td{padding:6px 10px;border-bottom:1px solid #111827;color:#94a3b8}
+  tr:hover td{background:rgba(59,130,246,0.04)}
+  .tbl-wrap{background:#111827;border:1px solid #1e2d47;border-radius:10px;overflow:hidden;max-height:320px;overflow-y:auto}
+  .params{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:1rem 0}
+  .param{background:#111827;border:1px solid #1e2d47;border-radius:8px;padding:10px 12px}
+  .pk{font-size:10px;text-transform:uppercase;letter-spacing:0.07em;color:#4d6480;margin-bottom:3px}
+  .pv{font-size:13px;font-weight:600;color:#e2e8f4;font-family:monospace}
+  footer{margin-top:3rem;padding-top:1.5rem;border-top:1px solid #1e2d47;font-size:11px;color:#4d6480}
+  @media(max-width:560px){.grid,.params,.seq-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<h1>🧬 DNA Mutation Analysis Report</h1>
+<div class="sub">Generated ${time} &nbsp;·&nbsp; ${ns.toLocaleString()} simulations</div>
+
+<div class="params">
+  <div class="param"><div class="pk">Sequence length</div><div class="pv">${n} bp</div></div>
+  <div class="param"><div class="pk">Mutation probability</div><div class="pv">p = ${p}</div></div>
+  <div class="param"><div class="pk">Simulations run</div><div class="pv">${Number(ns).toLocaleString()}</div></div>
+</div>
+
+<div class="grid">
+  <div class="box"><div class="bval">${mc}</div><div class="blbl">Mutations</div></div>
+  <div class="box"><div class="bval">${pct}%</div><div class="blbl">Rate</div></div>
+  <div class="box"><div class="bval">${ts}</div><div class="blbl">Transitions</div></div>
+  <div class="box"><div class="bval">${tv}</div><div class="blbl">Transversions</div></div>
+</div>
+
+<div class="section">
+  <h3>Sequences</h3>
+  <div class="seq-grid">
+    <div><div class="seq-label">Original</div><div class="seq">${orig}</div></div>
+    <div><div class="seq-label">Mutated</div><div class="seq">${mut}</div></div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>Statistics</h3>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div class="box"><div class="bval">${avg}</div><div class="blbl">Avg mutations (simulation)</div></div>
+    <div class="box"><div class="bval">${exp}</div><div class="blbl">Expected mutations (theory)</div></div>
+  </div>
+</div>
+
+${muts.length > 0 ? `
+<div class="section">
+  <h3>Mutation log (${muts.length} mutations)</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Position</th><th>Original</th><th>Mutated</th><th>Type</th></tr></thead>
+      <tbody>${mutRows}</tbody>
+    </table>
+  </div>
+</div>` : '<div class="section"><h3>Mutation log</h3><div style="color:#4d6480;font-size:13px;padding:1rem;background:#111827;border:1px solid #1e2d47;border-radius:8px;text-align:center">No mutations occurred in this run</div></div>'}
+
+<footer>DNA Mutation Analyser &nbsp;·&nbsp; Report generated ${time} &nbsp;·&nbsp; Open in any browser — no internet required</footer>
+</body>
+</html>`;
+
+  triggerDownload(new Blob([html], {type:'text/html'}), 'dna_report_' + Date.now() + '.html');
+}
+
+function colorFor(b) {
+  return {A:'#60a5fa', T:'#34d399', G:'#fbbf24', C:'#fb7185'}[b] || '#94a3b8';
+}
+
+// ─── UNIVERSAL DOWNLOAD (Blob URL — works on all browsers, no file paths) ───
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  // Cleanup
+  setTimeout(() => { URL.revokeObjectURL(url); document.body.removeChild(a); }, 1000);
+}
+
+// ─── INIT ───
+updateHistBadge();
+</script>
+</body>
+</html>
